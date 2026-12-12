@@ -77,3 +77,53 @@ test('Razorpay signatures: right secret passes, anything else fails', () => {
   delete process.env.RAZORPAY_WEBHOOK_SECRET;                                                 // unset = always refuse
   assert.ok(!webhookSignatureOk(body, sign('', body)));
 });
+
+import { counterCode, counterCodeOk, codeExpiresAt, boardKey, boardKeyOk, maskName, queueLabel } from '../../lib/walkin.js';
+process.env.SUPABASE_SERVICE_ROLE_KEY ||= 'test-secret';
+
+test('counter code: 4 digits, changes every 10 min, previous window still accepted', () => {
+  const biz = '00000000-0000-0000-0000-000000000001';
+  const t = Date.UTC(2026, 10, 17, 10, 3);           // 10:03 UTC, window 10:00-10:10
+  const code = counterCode(biz, t);
+  assert.match(code, /^\d{4}$/);
+  assert.equal(counterCode(biz, t + 5 * 60000), code);   // same window
+  assert.equal(codeExpiresAt(t).toISOString(), '2026-11-17T10:10:00.000Z');
+  assert.ok(counterCodeOk(biz, code, t));
+  assert.ok(counterCodeOk(biz, code, t + 10 * 60000));      // one window late: still fine
+  assert.ok(!counterCodeOk(biz, code, t + 20 * 60000));     // two windows late: refused
+  for (const bad of ['', '123', '12345', 'abcd', null, undefined, 1234]) assert.ok(!counterCodeOk(biz, bad, t), String(bad));
+});
+
+test('counter codes differ across salons and windows (no fixed code)', () => {
+  const codes = new Set();
+  for (let i = 0; i < 50; i++) codes.add(counterCode(`biz-${i}`, 0));
+  for (let i = 0; i < 50; i++) codes.add(counterCode('biz-0', i * 600000));
+  assert.ok(codes.size > 80);
+});
+
+test('no server secret: codes refuse to work instead of being guessable', () => {
+  const saved = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+  try {
+    assert.throws(() => counterCode('biz'), /not set/);
+    assert.throws(() => boardKey('biz'), /not set/);
+  } finally {
+    process.env.SUPABASE_SERVICE_ROLE_KEY = saved;
+  }
+});
+
+test('board key: only the exact key opens the board', () => {
+  const biz = '00000000-0000-0000-0000-000000000001';
+  assert.ok(boardKeyOk(biz, boardKey(biz)));
+  assert.ok(!boardKeyOk(biz, boardKey('00000000-0000-0000-0000-000000000002')));
+  for (const bad of ['', undefined, null, 'x', boardKey(biz).slice(1)]) assert.ok(!boardKeyOk(biz, bad));
+});
+
+test('maskName and queueLabel', () => {
+  assert.equal(maskName('Priya Sharma'), 'Priya S.');
+  assert.equal(maskName('  priya  '), 'Priya');
+  assert.equal(maskName('ravi kumar singh'), 'Ravi K.');
+  assert.equal(maskName(''), '');
+  assert.equal(queueLabel(7), 'W-07');
+  assert.equal(queueLabel(123), 'W-123');
+});
