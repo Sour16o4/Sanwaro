@@ -32,10 +32,11 @@ export default function WalkinForm({ salon, siteKey }) {
         salon: salon.slug, serviceId, staffId: form.get('staff'), name: form.get('name'), phone: form.get('phone'),
         code: form.get('code'), website: form.get('website'), turnstileToken: form.get('cf-turnstile-response'),
       }),
-    });
-    const body = await res.json().catch(() => ({ message: 'Something went wrong.' }));
+    }).catch(() => null);   // offline: no response at all
+    const body = res ? await res.json().catch(() => ({ message: 'Something went wrong.' }))
+      : { message: 'No connection. Please try again.' };
     setBusy(false);
-    if (res.ok) { setResult(body); return; }
+    if (res?.ok) { setResult(body); return; }
     setError(body.message);
     window.turnstile?.reset();   // tokens are single-use
   }

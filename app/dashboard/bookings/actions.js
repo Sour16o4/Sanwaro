@@ -4,6 +4,7 @@ import { requireOwner } from '@/lib/auth';
 import { done, firstIssue } from '@/lib/actions';
 import { localToUtc, formatTime } from '@/lib/time';
 import { isoDate, normalizePhone } from '@/lib/validation';
+import { withTimes } from '@/lib/bookings';
 
 // Back to the page the button was on (dashboard paths only).
 const backTo = (formData) => {
@@ -26,12 +27,25 @@ export async function setBookingStatus(formData) {
 }
 
 // Walk-in sat down. Only a waiting walk-in can be started (and only once).
+// Started before its time: the booking moves to now, so the calendar shows the stylist busy.
 export async function startWalkin(formData) {
   const back = backTo(formData);
   const { supabase, salon } = await requireOwner(back);
-  const { data, error } = await supabase.from('bookings').update({ started_at: new Date().toISOString() })
-    .eq('id', formData.get('id')).eq('business_id', salon.id)
+  const id = formData.get('id');
+  const { data: row, error: readError } = await supabase.from('bookings').select('slot')
+    .eq('id', id).eq('business_id', salon.id).maybeSingle();
+  if (readError) done(back, readError);
+  if (!row) done(back, 'Booking not found.');
+
+  const now = new Date();
+  const [{ start, end }] = withTimes([row]);
+  const change = { started_at: now.toISOString() };
+  if (start > now) change.slot = `[${now.toISOString()},${new Date(now.getTime() + (end - start)).toISOString()})`;
+
+  const { data, error } = await supabase.from('bookings').update(change)
+    .eq('id', id).eq('business_id', salon.id)
     .eq('source', 'walkin').eq('status', 'confirmed').is('started_at', null).select('id');
+  if (error?.code === '23P01') done(back, 'That stylist still has a booking at this time. Mark it completed first.');
   if (!error && !data.length) done(back, 'That walk-in isn’t waiting any more.');
   done(back, error, 'Started.');
 }

@@ -38,7 +38,7 @@ async function Board({ params, searchParams }) {
         <div>
           <p className="hint">{salon.name}</p>
           <h1 className="h1">Walk-in queue</h1>
-          <p className="mt-1">Scan the QR code or open <span className="font-mono">/q/{salon.slug}</span></p>
+          <p className="mt-1">Scan the QR poster or open <span className="font-mono">/q/{salon.slug}</span></p>
         </div>
         <div className="card text-center">
           <p className="hint">Counter code</p>

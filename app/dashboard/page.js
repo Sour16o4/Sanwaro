@@ -45,7 +45,7 @@ async function TodayContent({ searchParams }) {
           <h1 className="h1">{date === today ? 'Today' : formatDay(date + 'T12:00:00Z', 'UTC')}</h1>
           <p className="hint mt-1">{live.length} booking{live.length === 1 ? '' : 's'} · booking link{' '}
             <Link href={`/b/${salon.slug}`} className="font-mono hover:text-brand">/b/{salon.slug}</Link>
-            {' '}· walk-in QR link <Link href={`/q/${salon.slug}`} className="font-mono hover:text-brand">/q/{salon.slug}</Link>
+            {' '}· walk-in link for your QR poster <Link href={`/q/${salon.slug}`} className="font-mono hover:text-brand">/q/{salon.slug}</Link>
             {role === 'owner' && <>{' '}· <Link href={`/q/${salon.slug}/board?k=${boardKey(salon.id)}`} target="_blank"
               className="hover:text-brand">open the counter screen ↗</Link></>}</p>
         </div>
