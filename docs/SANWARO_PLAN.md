@@ -210,9 +210,11 @@ Each slice ends with something **deployed and demo-able**, so you always have a 
 
 ### Slice C — Walk-ins
 **Phase 6 — Walk-in queue (M)**
-- [ ] `/q/[slug]` + `POST /api/walkin` with the **counter code** (changes every 10 min, shown on the board)
-- [ ] `/q/[slug]/board` (token, masked name, staff, time; 30-second refresh)
-- [ ] Dashboard: walk-in badge, "start", "left"; overdue flag at 10 min; `release_stale_walkins` cron
+- [x] `/q/[slug]` + `POST /api/walkin` with the **counter code** (changes every 10 min, shown on the board) *(2026-11-17: code = HMAC of the server secret, previous window still accepted; API tests: `tests/api/walkin.test.mjs`)*
+- [x] `/q/[slug]/board` (token, masked name, staff, time; 30-second refresh) *(board link carries a key, shown to the owner on Today, because the board shows the live code)*
+- [x] Dashboard: walk-in badge, "start", "left"; overdue flag at 10 min *(E2E on a phone-sized screen: `tests/e2e/walkin.spec.js`)*
+- [ ] `release_stale_walkins` cron: in `cron.sql`, apply after deploy
+- [x] Fix: queue numbers could swap when walk-ins joined together (`created_at` was the transaction start); migration `…_walkin_join_order.sql` stamps `clock_timestamp()` inside the lock
 **Done when:** a walk-in from a phone-sized screen gets a wait time matching the calendar; 15 at once → 0 overlaps.
 
 ### Slice D — Messages and self-service
