@@ -662,11 +662,11 @@ begin
        where staff_id = r.sid and status = 'held' and hold_expires_at <= now();
 
       insert into public.bookings
-        (business_id, staff_id, service_id, customer_id, slot, status, source, deposit_paise, booked_name)
+        (business_id, staff_id, service_id, customer_id, slot, status, source, deposit_paise, booked_name, created_at)
       values
         (p_business, r.sid, p_service, v_cust.id,
          tstzrange(r.s_at, r.s_at + make_interval(mins => sv.duration_min + b.buffer_min), '[)'),
-         'confirmed', 'walkin', 0, p_customer_name)
+         'confirmed', 'walkin', 0, p_customer_name, clock_timestamp())
       returning id, bookings.manage_token into v_id, v_tok;
       exit;
     exception when exclusion_violation then
