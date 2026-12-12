@@ -67,10 +67,11 @@ export default function BookingFlow({ salon, dates, siteKey }) {
         name: form.get('name'), phone: form.get('phone'), website: form.get('website'),
         turnstileToken: form.get('cf-turnstile-response'), holdKey: holdKey(),
       }),
-    });
-    const body = await res.json().catch(() => ({ message: 'Something went wrong.' }));
+    }).catch(() => null);   // offline: no response at all
+    const body = res ? await res.json().catch(() => ({ message: 'Something went wrong.' }))
+      : { message: 'No connection. Please try again.' };
     setBusy(false);
-    if (res.ok) { setResult(body); setStep('done'); return; }
+    if (res?.ok) { setResult(body); setStep('done'); return; }
     setError(body.message);
     window.turnstile?.reset();   // tokens are single-use
     if (body.error === 'SLOT_TAKEN') { setStep('pick'); loadSlots({}); }

@@ -97,3 +97,11 @@ test('a refused number keeps what the customer typed', async ({ page }) => {
   await expect(page.getByLabel('Name')).toHaveValue('Test Customer');
   await expect(page.getByLabel('Mobile number')).toHaveValue('12345');
 });
+
+test('a dropped connection does not leave the book button stuck', async ({ page }) => {
+  await page.route('**/api/hold', (route) => route.abort());
+  await pickFirstSlot(page, 'Haircut', '9822222226');
+  await page.getByRole('button', { name: 'Book this time' }).click();
+  await expect(page.getByText('No connection')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Book this time' })).toBeEnabled();
+});
