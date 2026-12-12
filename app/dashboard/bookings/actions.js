@@ -25,6 +25,17 @@ export async function setBookingStatus(formData) {
   done(back, error, LABEL[status]);
 }
 
+// Walk-in sat down. Only a waiting walk-in can be started (and only once).
+export async function startWalkin(formData) {
+  const back = backTo(formData);
+  const { supabase, salon } = await requireOwner(back);
+  const { data, error } = await supabase.from('bookings').update({ started_at: new Date().toISOString() })
+    .eq('id', formData.get('id')).eq('business_id', salon.id)
+    .eq('source', 'walkin').eq('status', 'confirmed').is('started_at', null).select('id');
+  if (!error && !data.length) done(back, 'That walk-in isn’t waiting any more.');
+  done(back, error, 'Started.');
+}
+
 const PhoneBooking = z.object({
   service: z.uuid('Pick a service.'),
   staff: z.uuid('Pick a stylist.'),

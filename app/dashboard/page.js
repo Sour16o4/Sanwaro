@@ -8,6 +8,7 @@ import { BOOKING_FIELDS, withTimes, dayRange } from '@/lib/bookings';
 import { upcomingDates, formatDay } from '@/lib/time';
 import { isoDate } from '@/lib/validation';
 import { addPhoneBooking } from './bookings/actions';
+import { boardKey } from '@/lib/walkin';
 
 export const metadata = { title: 'Today · Sanwaro' };
 
@@ -43,7 +44,10 @@ async function TodayContent({ searchParams }) {
         <div>
           <h1 className="h1">{date === today ? 'Today' : formatDay(date + 'T12:00:00Z', 'UTC')}</h1>
           <p className="hint mt-1">{live.length} booking{live.length === 1 ? '' : 's'} · booking link{' '}
-            <Link href={`/b/${salon.slug}`} className="font-mono hover:text-brand">/b/{salon.slug}</Link></p>
+            <Link href={`/b/${salon.slug}`} className="font-mono hover:text-brand">/b/{salon.slug}</Link>
+            {' '}· walk-in QR link <Link href={`/q/${salon.slug}`} className="font-mono hover:text-brand">/q/{salon.slug}</Link>
+            {role === 'owner' && <>{' '}· <Link href={`/q/${salon.slug}/board?k=${boardKey(salon.id)}`} target="_blank"
+              className="hover:text-brand">open the counter screen ↗</Link></>}</p>
         </div>
         <nav className="flex gap-2" aria-label="Day">
           <Link className="btn-ghost" href={`/dashboard?date=${shift(date, -1)}`}>← Prev</Link>
