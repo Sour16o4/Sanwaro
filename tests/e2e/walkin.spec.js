@@ -56,6 +56,7 @@ test('walk-in joins on a phone, owner starts one and releases another', async ({
 
   const board = await context.newPage();
   await board.goto(boardHref);
+  await expect.soft(board.getByText('Scan the QR poster')).toBeVisible();   // the screen itself has no QR code
   const code = (await board.getByTestId('counter-code').textContent()).trim();
   expect(code).toMatch(/^\d{4}$/);
 
@@ -77,7 +78,7 @@ test('walk-in joins on a phone, owner starts one and releases another', async ({
 
   // the wait shown = the walk-in's real start in the calendar (after Busy Now ends)
   const { rows: [w] } = await db.query(
-    `select lower(slot) as start_at from bookings where business_id = $1 and source = 'walkin'`, [salonId]);
+    `select lower(slot) as start_at, upper(slot) as end_at from bookings where business_id = $1 and source = 'walkin'`, [salonId]);
   const wait = Number((await customer.getByText(/About \d+ min/).textContent()).match(/(\d+) min/)[1]);
   const expected = Math.ceil((w.start_at.getTime() - Date.now()) / 60000);
   expect(Math.abs(wait - expected)).toBeLessThanOrEqual(1);
@@ -102,10 +103,24 @@ test('walk-in joins on a phone, owner starts one and releases another', async ({
   await page.reload();
   const ritu = page.locator('li', { hasText: 'Ritu Verma' });
   await expect(ritu.getByText('Walk-in')).toBeVisible();
+  // Asha is still busy, so starting early is refused and Ritu keeps waiting
+  await ritu.getByRole('button', { name: 'Start' }).click();
+  await expect(page.getByText('still has a booking')).toBeVisible();
+  await expect(ritu.getByRole('button', { name: 'Start' })).toBeVisible();
+
+  // Asha finishes early: the start moves the walk-in to now, so the calendar shows Asha busy
+  await page.locator('li', { hasText: 'Busy Now' }).getByRole('button', { name: 'Completed' }).click();
+  await expect(page.getByText('Marked completed.')).toBeVisible();
   await ritu.getByRole('button', { name: 'Start' }).click();
   await expect(page.getByText('Started.')).toBeVisible();
-  await expect(page.locator('li', { hasText: 'Ritu Verma' }).getByText('in the chair')).toBeVisible();
-  await expect(page.locator('li', { hasText: 'Ritu Verma' }).getByRole('button', { name: 'Start' })).toHaveCount(0);
+  await expect(ritu.getByText('in the chair')).toBeVisible();
+  await expect(ritu.getByRole('button', { name: 'Start' })).toHaveCount(0);
+  await expect(ritu.getByRole('button', { name: 'Completed' })).toBeVisible();   // not left with no buttons
+  const { rows: [moved] } = await db.query(
+    `select lower(slot) <= now() as begun, extract(epoch from upper(slot) - lower(slot))::int / 60 as minutes
+       from bookings where business_id = $1 and booked_name = 'Ritu Verma'`, [salonId]);
+  expect(moved.begun).toBe(true);
+  expect(moved.minutes).toBe(Math.round((w.end_at - w.start_at) / 60000));   // same length
 
   const gone = page.locator('li', { hasText: 'Gone Guy' });
   await expect(gone.getByText('Not here? 10+ min late')).toBeVisible();
@@ -127,4 +142,16 @@ test('walk-in joins on a phone, owner starts one and releases another', async ({
   await db.query(`select * from join_walkin_queue($1, $2, 'Neel Shah', '9822222224')`, [salonId, svc.id]);
   await expect(board.getByRole('cell', { name: 'Neel S.' })).toBeVisible({ timeout: 35000 });
   expect(reloads).toBe(0);
+});
+
+test('a dropped connection does not leave the join button stuck', async ({ page }) => {
+  await page.route('**/api/walkin', (route) => route.abort());
+  await page.goto(`/q/${SLUG}`);
+  await page.getByLabel('Name').fill('Ritu Verma');
+  await page.getByLabel('Mobile number').fill('9822222225');
+  await page.getByLabel('Counter code').fill('1234');
+  await page.getByRole('button', { name: 'Join the queue' }).click();
+  await expect(page.getByText('No connection')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Join the queue' })).toBeEnabled();
+  await expect(page.getByLabel('Name')).toHaveValue('Ritu Verma');
 });
