@@ -172,7 +172,8 @@ function Details({ salon, service, slot, stylist, siteKey, busy, onSubmit }) {
         <span className="font-medium">{service.name}</span> · {formatTime(slot.start, salon.timezone)}
         {stylist ? ` with ${stylist}` : ' with any available stylist'}
       </p>
-      <form action={onSubmit} className="space-y-4">
+      {/* onSubmit, not <form action>: React resets action forms, wiping what was typed after an error */}
+      <form onSubmit={(e) => { e.preventDefault(); onSubmit(new FormData(e.currentTarget)); }} className="space-y-4">
         <label className="label">Name
           <input className="input" name="name" autoComplete="name" required maxLength={80} />
         </label>

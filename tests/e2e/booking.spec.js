@@ -89,3 +89,11 @@ test('two browsers click the same slot: exactly one wins', async ({ browser }) =
   expect((await Promise.all([outcome(pa), outcome(pb)])).sort()).toEqual(['lost', 'won']);
   await Promise.all([a.close(), b.close()]);
 });
+
+test('a refused number keeps what the customer typed', async ({ page }) => {
+  await pickFirstSlot(page, 'Haircut', '12345');   // not an Indian mobile: the server says no
+  await page.getByRole('button', { name: 'Book this time' }).click();
+  await expect(page.getByText('Enter a 10-digit Indian mobile number.')).toBeVisible();
+  await expect(page.getByLabel('Name')).toHaveValue('Test Customer');
+  await expect(page.getByLabel('Mobile number')).toHaveValue('12345');
+});
